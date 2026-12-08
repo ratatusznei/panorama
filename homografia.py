@@ -1,85 +1,83 @@
-from pathlib import Path
 import numpy as np
 import cv2
 
-cv2.namedWindow("inliers", cv2.WINDOW_NORMAL)
-cv2.namedWindow("img0", cv2.WINDOW_NORMAL)
-cv2.namedWindow("warped", cv2.WINDOW_NORMAL)
-cv2.namedWindow("out", cv2.WINDOW_NORMAL)
+def acha_homografia(img0, img1, features="SIFT"):
+    if features == "SIFT":
+        detector = cv2.SIFT_create(
+            nfeatures=0,
+            nOctaveLayers=3,
+            contrastThreshold=0.04,
+            edgeThreshold=10,
+            sigma=1.6,
+        )
+        matcher = cv2.BFMatcher(cv2.NORM_L2, crossCheck=True)
 
-FEATURES = "SIFT"
+    elif features == "ORB":
+        detector = cv2.ORB_create(
+            nfeatures=500,
+            scaleFactor=1.2,
+            nlevels=8,
+            edgeThreshold=31,
+            firstLevel=0,
+            WTA_K=2,
+            scoreType=cv2.ORB_HARRIS_SCORE,
+            patchSize=31,
+            fastThreshold=20,
+        )
+        matcher = cv2.BFMatcher(cv2.NORM_HAMMING, crossCheck=True)
 
-imgs = []
-for file in Path().glob("./exemplos/flower/*"):
-    imgs.append(cv2.imread(file))
+    kp0, des0 = detector.detectAndCompute(img0, None)
+    kp1, des1 = detector.detectAndCompute(img1, None)
 
+    # computa homografia entre imagens
+    matches = matcher.match(des0, des1)
 
-img0 = imgs[0]
-img1 = imgs[2]
+    src_pts = np.float32([kp1[m.trainIdx].pt for m in matches]).reshape(-1, 1, 2)
+    dst_pts = np.float32([kp0[m.queryIdx].pt for m in matches]).reshape(-1, 1, 2)
 
-# acha features
-if FEATURES == "SIFT":
-    detector = cv2.SIFT_create(
-        nfeatures=0,
-        nOctaveLayers=3,
-        contrastThreshold=0.04,
-        edgeThreshold=10,
-        sigma=1.6,
+    H, inlier_mask = cv2.findHomography(src_pts, dst_pts, cv2.RANSAC, 1.0)
+    inlier_matches = [m for m, keep in zip(matches, inlier_mask.ravel()) if keep]
+
+    if np.count_nonzero(inlier_mask) < 8*3:
+        print("Homografia não encontrada, muitos poucos inliers!")
+        return None, None
+
+    inliers_img = cv2.drawMatches(
+        img0, kp0,
+        img1, kp1,
+        inlier_matches, None,
+        flags=cv2.DrawMatchesFlags_NOT_DRAW_SINGLE_POINTS
     )
-    matcher = cv2.BFMatcher(cv2.NORM_L2, crossCheck=True)
 
-elif FEATURES == "ORB":
-    detector = cv2.ORB_create(
-        nfeatures=500,
-        scaleFactor=1.2,
-        nlevels=8,
-        edgeThreshold=31,
-        firstLevel=0,
-        WTA_K=2,
-        scoreType=cv2.ORB_HARRIS_SCORE,
-        patchSize=31,
-        fastThreshold=20,
-    )
-    matcher = cv2.BFMatcher(cv2.NORM_HAMMING, crossCheck=True)
+    return H, inliers_img
 
+def transforma_imagens(img0, img1, H):
+    h0, w0 = img0.shape[:2]
+    h1, w1 = img1.shape[:2]
 
-kp0, des0 = detector.detectAndCompute(img0, None)
-kp1, des1 = detector.detectAndCompute(img1, None)
+    # cantos das imagens originais no panorama
+    cantos0 = np.float32([[0, 0], [w0, 0], [w0, h0], [0, h0]]).reshape(-1, 1, 2)
+    cantos0 = cv2.perspectiveTransform(cantos0, H)
+    cantos1 = np.float32([[0, 0], [w1, 0], [w1, h1], [0, h1]]).reshape(-1, 1, 2)
 
-# computa homografia entre imagens
-matches = matcher.match(des0, des1)
+    todos_cantos = np.concatenate([cantos1, cantos0], axis=0).reshape(-1, 2)
+    x_min, y_min = np.floor(todos_cantos.min(axis=0)).astype(int)
+    x_max, y_max = np.ceil(todos_cantos.max(axis=0)).astype(int)
 
-src_pts = np.float32([kp1[m.trainIdx].pt for m in matches]).reshape(-1, 1, 2)
-dst_pts = np.float32([kp0[m.queryIdx].pt for m in matches]).reshape(-1, 1, 2)
+    new_w = int(x_max - x_min)
+    new_h = int(y_max - y_min)
 
-H, inlier_mask = cv2.findHomography(src_pts, dst_pts, cv2.RANSAC, 1.0)
-inlier_matches = [m for m, keep in zip(matches, inlier_mask.ravel()) if keep]
+    # translação para x, y negativos
+    T = np.array([[1, 0, -x_min],
+                  [0, 1, -y_min],
+                  [0, 0,  1    ]], dtype=np.float64)
 
-if np.count_nonzero(inlier_mask) < 8*3:
-    print("Homografia não encontrada, muitos poucos inliers!")
-    exit(0)
+    # warpPerspective com novo tamanho
+    warped0 = cv2.warpPerspective(img0, T, (new_w, new_h))
+    warped1 = cv2.warpPerspective(img1, T @ H, (new_w, new_h))
 
-print(f"Homografia: {H}")
+    mask0 = cv2.warpPerspective(np.ones(img0.shape[:2], np.uint8), T, (new_w, new_h))
+    mask1 = cv2.warpPerspective(np.ones(img1.shape[:2], np.uint8), T @ H, (new_w, new_h))
 
+    return warped0, warped1, mask0, mask1
 
-inliers_img = cv2.drawMatches(
-    img0, kp0,
-    img1, kp1,
-    inlier_matches, None,
-    flags=cv2.DrawMatchesFlags_NOT_DRAW_SINGLE_POINTS
-)
-
-# faz o warp para jogar uma imagem em cima da outra
-h, w = img0.shape[:2]
-warped_img = cv2.warpPerspective(img1, H, (w, h))
-
-out = img0.copy()
-mask_warp = (warped_img > 0).any(axis=2)
-out[mask_warp] = warped_img[mask_warp]
-
-cv2.imshow("inliers", inliers_img)
-cv2.imshow("img0", img0)
-cv2.imshow("warped", warped_img)
-cv2.imshow("out", out)
-cv2.waitKey()
-cv2.destroyAllWindows()
