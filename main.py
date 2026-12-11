@@ -44,6 +44,9 @@ def main():
     for file in Path(args.dir[0]).glob("*"):
         imgs.append(cv2.imread(file))
 
+    c = len(imgs) // 2
+    imgs = [*imgs[c:], *imgs[:c]]
+    
     out, mask = imgs[0], None
     for img in imgs[1:]:
         out, mask = panorama(args, out, img, mask)
