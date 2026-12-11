@@ -11,13 +11,13 @@ for file in Path().glob("./exemplos/a/*"):
 img0 = imgs[1]
 img1 = imgs[2]
 
-def panorama(img0, img1):
+def panorama(img0, img1, mask_img0=None):
     H, inliers_img = homografia.acha_homografia(img0, img1, "SIFT")
     if H is None:
-        return img0
+        return img0, mask_img0
     #print(f"Homografia: {H}")
 
-    warped0, warped1, mask0, mask1 = homografia.transforma_imagens(img0, img1, H)
+    warped0, warped1, mask0, mask1 = homografia.transforma_imagens(img0, img1, H, mask_img0)
 
     #mascara para aplicar o blending
     aux = 500000 #nivel de "suavidade" na borda entre as img
@@ -37,20 +37,17 @@ def panorama(img0, img1):
     out = (warped0.astype(np.float32) * beta + warped1.astype(np.float32) * alpha) / (beta+alpha)
     # out[mask1] = warped1[mask0]
     out = out.astype(np.uint8)
-    return out
+    return out, mask0 | mask1
 
 def main():
     imgs = []
     for file in Path().glob("./exemplos/a/*"):
         imgs.append(cv2.imread(file))      
 
-    out = imgs[0]
-    aux = 1
+    out, mask = imgs[0], None
     for img in imgs[1:]:
-        print(aux)
-        out = panorama(out, img)
-        aux += 1
-    
+        out, mask = panorama(out, img, mask)
+        
     cv2.namedWindow("out", cv2.WINDOW_NORMAL)
     cv2.imshow("out", out)
     #cv2.imwrite("out.bmp", out)

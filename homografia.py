@@ -51,7 +51,7 @@ def acha_homografia(img0, img1, features="SIFT"):
 
     return H, inliers_img
 
-def transforma_imagens(img0, img1, H):
+def transforma_imagens(img0, img1, H, mask_img0=None):
     h0, w0 = img0.shape[:2]
     h1, w1 = img1.shape[:2]
 
@@ -76,7 +76,9 @@ def transforma_imagens(img0, img1, H):
     warped0 = cv2.warpPerspective(img0, T, (new_w, new_h))
     warped1 = cv2.warpPerspective(img1, T @ H, (new_w, new_h))
 
-    mask0 = cv2.warpPerspective(np.ones(img0.shape[:2], np.uint8), T, (new_w, new_h))
+    if mask_img0 is None:
+        mask_img0 = np.ones(img0.shape[:2], np.uint8)
+    mask0 = cv2.warpPerspective(mask_img0, T, (new_w, new_h))
     mask1 = cv2.warpPerspective(np.ones(img1.shape[:2], np.uint8), T @ H, (new_w, new_h))
 
     return warped0, warped1, mask0, mask1
