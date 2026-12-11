@@ -57,9 +57,9 @@ def transforma_imagens(img0, img1, H):
 
     # cantos das imagens originais no panorama
     cantos0 = np.float32([[0, 0], [w0, 0], [w0, h0], [0, h0]]).reshape(-1, 1, 2)
-    cantos0 = cv2.perspectiveTransform(cantos0, H)
     cantos1 = np.float32([[0, 0], [w1, 0], [w1, h1], [0, h1]]).reshape(-1, 1, 2)
-
+    cantos1 = cv2.perspectiveTransform(cantos1, H)
+    
     todos_cantos = np.concatenate([cantos1, cantos0], axis=0).reshape(-1, 2)
     x_min, y_min = np.floor(todos_cantos.min(axis=0)).astype(int)
     x_max, y_max = np.ceil(todos_cantos.max(axis=0)).astype(int)

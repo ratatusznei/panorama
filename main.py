@@ -8,32 +8,54 @@ imgs = []
 for file in Path().glob("./exemplos/a/*"):
     imgs.append(cv2.imread(file))
 
-img0 = imgs[0]
+img0 = imgs[1]
 img1 = imgs[2]
 
-H, inliers_img = homografia.acha_homografia(img0, img1, "ORB")
-print(f"Homografia: {H}")
+def panorama(img0, img1):
+    H, inliers_img = homografia.acha_homografia(img0, img1, "SIFT")
+    if H is None:
+        return img0
+    #print(f"Homografia: {H}")
 
-warped0, warped1, mask0, mask1 = homografia.transforma_imagens(img0, img1, H)
+    warped0, warped1, mask0, mask1 = homografia.transforma_imagens(img0, img1, H)
 
-#mascara para aplicar o blending
-mascara_warped = cv2.erode(mask1, (3,3), iterations=3)
-dist = cv2.distanceTransform(mascara_warped, cv2.DIST_L2, 3)
+    #mascara para aplicar o blending
+    aux = 500000 #nivel de "suavidade" na borda entre as img
 
-aux = 50 #nivel de "suavidade" na borda entre as img
-alpha = np.clip(dist / aux, 0, 1)
-alpha = alpha[:, :, np.newaxis]
+    mascara_warped = mask1
+    dist = cv2.distanceTransform(mascara_warped, cv2.DIST_L2, 3) 
+    alpha = np.clip(dist / aux, 0, 1)
+    alpha = alpha[:, :, np.newaxis]
 
-# cv2.namedWindow("alpha", cv2.WINDOW_NORMAL)
-# cv2.imshow("alpha", alpha)
+    mascara_warped = mask0
+    dist = cv2.distanceTransform(mascara_warped, cv2.DIST_L2, 3) 
+    beta = np.clip(dist / aux, 0, 1)
+    beta = beta[:, :, np.newaxis]
 
-#mistura
-out = np.zeros_like(warped0)
-out = warped0.astype(np.float32) * (1 - alpha) + warped1.astype(np.float32) * alpha
-# out[mask1] = warped1[mask0]
-out = out.astype(np.uint8)
+    #mistura
+    out = np.zeros_like(warped0)
+    out = (warped0.astype(np.float32) * beta + warped1.astype(np.float32) * alpha) / (beta+alpha)
+    # out[mask1] = warped1[mask0]
+    out = out.astype(np.uint8)
+    return out
 
-cv2.namedWindow("out", cv2.WINDOW_NORMAL)
-cv2.imshow("out", out)
-cv2.waitKey()
-cv2.destroyAllWindows()
+def main():
+    imgs = []
+    for file in Path().glob("./exemplos/a/*"):
+        imgs.append(cv2.imread(file))      
+
+    out = imgs[0]
+    aux = 1
+    for img in imgs[1:]:
+        print(aux)
+        out = panorama(out, img)
+        aux += 1
+    
+    cv2.namedWindow("out", cv2.WINDOW_NORMAL)
+    cv2.imshow("out", out)
+    #cv2.imwrite("out.bmp", out)
+    cv2.waitKey()
+    cv2.destroyAllWindows()
+
+if __name__ == "__main__":
+    main()
