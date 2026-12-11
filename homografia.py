@@ -1,7 +1,7 @@
 import numpy as np
 import cv2
 
-def acha_homografia(img0, img1, features="SIFT"):
+def acha_homografia(img0, img1, features="SIFT", min_inliers=0.5):
     if features == "SIFT":
         detector = cv2.SIFT_create(
             nfeatures=0,
@@ -38,8 +38,9 @@ def acha_homografia(img0, img1, features="SIFT"):
     H, inlier_mask = cv2.findHomography(src_pts, dst_pts, cv2.RANSAC, 1.0)
     inlier_matches = [m for m, keep in zip(matches, inlier_mask.ravel()) if keep]
 
-    if np.count_nonzero(inlier_mask) < 8*3:
-        print("Homografia não encontrada, muitos poucos inliers!")
+    num_inliers = np.count_nonzero(inlier_mask)
+    if num_inliers < min_inliers:
+        print(f"Homografia não encontrada, muitos poucos inliers! Encontrados {num_inliers}/{len(inlier_mask)}")
         return None, None
 
     inliers_img = cv2.drawMatches(

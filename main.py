@@ -1,18 +1,12 @@
+from argparse import ArgumentParser
 from pathlib import Path
 import numpy as np
 import cv2
 
 import homografia
 
-imgs = []
-for file in Path().glob("./exemplos/a/*"):
-    imgs.append(cv2.imread(file))
-
-img0 = imgs[1]
-img1 = imgs[2]
-
-def panorama(img0, img1, mask_img0=None):
-    H, inliers_img = homografia.acha_homografia(img0, img1, "SIFT")
+def panorama(args, img0, img1, mask_img0=None):
+    H, inliers_img = homografia.acha_homografia(img0, img1, args.feature_detector, args.min_inliers)
     if H is None:
         return img0, mask_img0
     #print(f"Homografia: {H}")
@@ -40,17 +34,23 @@ def panorama(img0, img1, mask_img0=None):
     return out, mask0 | mask1
 
 def main():
+    parser = ArgumentParser()
+    parser.add_argument("dir", nargs=1, help="Pasta com as fotos")
+    parser.add_argument("-f", "--feature-detector", choices=["SIFT", "ORB"], default="SIFT", help="Detector de features para fazer o matching")
+    parser.add_argument("-i", "--min-inliers", type=float, default=24, help="Número mínimo de inliers para considerar a homografia válida")
+    args = parser.parse_args()
+
     imgs = []
-    for file in Path().glob("./exemplos/a/*"):
-        imgs.append(cv2.imread(file))      
+    for file in Path(args.dir[0]).glob("*"):
+        imgs.append(cv2.imread(file))
 
     out, mask = imgs[0], None
     for img in imgs[1:]:
-        out, mask = panorama(out, img, mask)
+        out, mask = panorama(args, out, img, mask)
         
     cv2.namedWindow("out", cv2.WINDOW_NORMAL)
     cv2.imshow("out", out)
-    #cv2.imwrite("out.bmp", out)
+    #cv2.imwrite("out.jpg", out)
     cv2.waitKey()
     cv2.destroyAllWindows()
 
