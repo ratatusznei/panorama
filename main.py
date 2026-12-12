@@ -6,7 +6,7 @@ import cv2
 import homografia
 
 def panorama(args, img0, img1, mask_img0=None):
-    H, inliers_img = homografia.acha_homografia(img0, img1, args.feature_detector, args.min_inliers)
+    H, inliers_img = homografia.acha_homografia(img0, img1, args.feature_detector, args.max_features, args.min_inliers)
     if H is None:
         return img0, mask_img0, False
     #print(f"Homografia: {H}")
@@ -38,6 +38,7 @@ def main():
     parser.add_argument("dir", nargs=1, help="Pasta com as fotos")
     parser.add_argument("-f", "--feature-detector", choices=["SIFT", "ORB"], default="SIFT", help="Detector de features para fazer o matching")
     parser.add_argument("-i", "--min-inliers", type=float, default=24, help="Número mínimo de inliers para considerar a homografia válida")
+    parser.add_argument("-m", "--max-features", type=int, default=5000, help="Número máximo de features para detectar")
     args = parser.parse_args()
 
     # aqui vai salvar as imagens com o nome do arquivo junto na lista
