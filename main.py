@@ -49,7 +49,7 @@ def main():
         imgs.append((cv2.imread(file), file))
 
     c = len(imgs) // 2
-    other_imgs = [*imgs[c+1:], *imgs[:c]]
+    other_imgs = [*imgs[c+1:], *imgs[:c][::-1]]
     
     out, mask = imgs[c][0], None
     for img, file in other_imgs:
@@ -57,6 +57,7 @@ def main():
         # cv2.namedWindow("img2", cv2.WINDOW_NORMAL)
         # cv2.imshow("img1", out)
         # cv2.imshow("img2", img)
+        print(f"Combinando imagem {file}...")
         out, mask, ok = panorama(args, out, img, mask)
         if not ok:
             print(f"Erro ao cominar imagem {file}")
