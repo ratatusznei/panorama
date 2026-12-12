@@ -28,7 +28,7 @@ def panorama(args, img0, img1, mask_img0=None):
 
     #mistura
     out = np.zeros_like(warped0)
-    out = (warped0.astype(np.float32) * beta + warped1.astype(np.float32) * alpha) / (beta+alpha)
+    out = (warped0.astype(np.float32) * beta + warped1.astype(np.float32) * alpha) / (beta+alpha + 1e-10)
     # out[mask1] = warped1[mask0]
     out = out.astype(np.uint8)
     return out, mask0 | mask1, True
