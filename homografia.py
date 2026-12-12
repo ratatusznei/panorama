@@ -4,7 +4,7 @@ import cv2
 def acha_homografia(img0, img1, features="SIFT", min_inliers=0.5):
     if features == "SIFT":
         detector = cv2.SIFT_create(
-            nfeatures=0,
+            nfeatures=500,
             nOctaveLayers=3,
             contrastThreshold=0.04,
             edgeThreshold=10,
@@ -14,7 +14,7 @@ def acha_homografia(img0, img1, features="SIFT", min_inliers=0.5):
 
     elif features == "ORB":
         detector = cv2.ORB_create(
-            nfeatures=500,
+            nfeatures=5000,
             scaleFactor=1.2,
             nlevels=8,
             edgeThreshold=31,

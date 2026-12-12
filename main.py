@@ -8,7 +8,7 @@ import homografia
 def panorama(args, img0, img1, mask_img0=None):
     H, inliers_img = homografia.acha_homografia(img0, img1, args.feature_detector, args.min_inliers)
     if H is None:
-        return img0, mask_img0
+        return img0, mask_img0, False
     #print(f"Homografia: {H}")
 
     warped0, warped1, mask0, mask1 = homografia.transforma_imagens(img0, img1, H, mask_img0)
@@ -31,7 +31,7 @@ def panorama(args, img0, img1, mask_img0=None):
     out = (warped0.astype(np.float32) * beta + warped1.astype(np.float32) * alpha) / (beta+alpha)
     # out[mask1] = warped1[mask0]
     out = out.astype(np.uint8)
-    return out, mask0 | mask1
+    return out, mask0 | mask1, True
 
 def main():
     parser = ArgumentParser()
@@ -40,20 +40,30 @@ def main():
     parser.add_argument("-i", "--min-inliers", type=float, default=24, help="Número mínimo de inliers para considerar a homografia válida")
     args = parser.parse_args()
 
+    # aqui vai salvar as imagens com o nome do arquivo junto na lista
     imgs = []
-    for file in Path(args.dir[0]).glob("*"):
-        imgs.append(cv2.imread(file))
+    files = sorted((p for p in Path(args.dir[0]).iterdir() if p.is_file()), key=lambda p: p.name) 
+    print("Combinando imagens:")
+    for file in files:
+        print(f"  {file}")
+        imgs.append((cv2.imread(file), file))
 
     c = len(imgs) // 2
-    imgs = [*imgs[c:], *imgs[:c]]
+    other_imgs = [*imgs[c+1:], *imgs[:c]]
     
-    out, mask = imgs[0], None
-    for img in imgs[1:]:
-        out, mask = panorama(args, out, img, mask)
+    out, mask = imgs[c][0], None
+    for img, file in other_imgs:
+        # cv2.namedWindow("img1", cv2.WINDOW_NORMAL)
+        # cv2.namedWindow("img2", cv2.WINDOW_NORMAL)
+        # cv2.imshow("img1", out)
+        # cv2.imshow("img2", img)
+        out, mask, ok = panorama(args, out, img, mask)
+        if not ok:
+            print(f"Erro ao cominar imagem {file}")
         
     cv2.namedWindow("out", cv2.WINDOW_NORMAL)
     cv2.imshow("out", out)
-    #cv2.imwrite("out.jpg", out)
+    # cv2.imwrite("out.jpg", out)
     cv2.waitKey()
     cv2.destroyAllWindows()
 
